@@ -1,0 +1,49 @@
+version: "3.9"
+# Production stack (Section 8/9/10 — Phase 7). Run with:
+#   docker compose -f docker-compose.prod.yml up -d --build
+
+services:
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+psycopg2://jarvis:${DB_PASSWORD}@db:5432/jarvis
+      REDIS_URL: redis://redis:6379/0
+      ENV: production
+      DEBUG: "false"
+    depends_on:
+      - db
+      - redis
+    expose:
+      - "8000"
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: jarvis
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: jarvis
+    volumes:
+      - jarvis_db_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    depends_on:
+      - backend
+
+volumes:
+  jarvis_db_data:
